@@ -24,6 +24,8 @@ EVM_CHAINS: tuple[str, ...] = ("bsc", "eth", "base")
 ALL_CHAINS: tuple[str, ...] = ("bsc", "eth", "base", "solana")
 CHAIN_ID: dict[str, int] = {"bsc": 56, "eth": 1, "base": 8453}
 RPC_ENV: dict[str, str] = {"bsc": "AVE_BSC_RPC_URL", "eth": "AVE_ETH_RPC_URL", "base": "AVE_BASE_RPC_URL"}
+SOLANA_RPC_ENV: str = "AVE_SOLANA_RPC_URL"
+SOLANA_RPC_DEFAULT: str = "https://solana-rpc.publicnode.com"
 NATIVE_COIN: str = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 
 

@@ -60,6 +60,7 @@ skills/
 | `AVE_BSC_RPC_URL` | trade-chain-wallet (`swap-evm`, `approve-chain`) | BSC JSON-RPC URL; required unless `--rpc-url` is passed; no default |
 | `AVE_ETH_RPC_URL` | trade-chain-wallet (`swap-evm`, `approve-chain`) | ETH JSON-RPC URL; required unless `--rpc-url` is passed; no default |
 | `AVE_BASE_RPC_URL` | trade-chain-wallet (`swap-evm`, `approve-chain`) | Base JSON-RPC URL; required unless `--rpc-url` is passed; no default |
+| `AVE_SOLANA_RPC_URL` | trade-chain-wallet (`swap-solana`) | Solana JSON-RPC URL for the pre-sign simulation; `--rpc-url` overrides it; defaults to `https://solana-rpc.publicnode.com` |
 
 ## Quick Decision Guide
 

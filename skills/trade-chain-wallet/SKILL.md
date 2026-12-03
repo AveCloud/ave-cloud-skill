@@ -1,6 +1,6 @@
 ---
 name: ave-trade-chain-wallet
-version: 2.4.0
+version: 2.4.1
 description: |
   Execute self-custody DEX trades via the AVE Cloud Chain Wallet Trading API (https://bot-api.ave.ai).
   Use this skill whenever the user wants to:
@@ -57,7 +57,7 @@ export AVE_SOLANA_PRIVATE_KEY="base58..."  # optional for Solana signed send
 export AVE_MNEMONIC="word1 word2 ... word12"  # optional fallback
 ```
 
-Get a key at https://cloud.ave.ai/register. EVM signed sends also require `--rpc-url` or `AVE_BSC_RPC_URL` / `AVE_ETH_RPC_URL` / `AVE_BASE_RPC_URL`.
+Get a key at https://cloud.ave.ai/register. EVM signed sends also require `--rpc-url` or `AVE_BSC_RPC_URL` / `AVE_ETH_RPC_URL` / `AVE_BASE_RPC_URL`. `swap-solana` uses a public Solana RPC by default; override it with `--rpc-url` or `AVE_SOLANA_RPC_URL`.
 
 ## Rate Limits
 
@@ -76,10 +76,12 @@ Preview or create first, then submit only after the path is valid and the user h
 ## Common Pitfalls
 
 - **Solana native token**: Use `sol` (not `So11111111111111111111111111111111111111112`) for `--in-token` / `--out-token` in all trade commands. The full mint address is rejected by the API.
-- **EVM sell requires approval first**: Before selling an ERC-20 token, run `approve-chain` to approve the swap router. Native coin buys do not need approval. Without approval, `swap-evm` sell will fail with `status 3025: failed to simulate send signed tx`.
+- **EVM sell requires approval first**: Before selling an ERC-20 token, run `approve-chain --in-amount <sell amount>` to approve the swap router for exactly that amount. Native coin buys do not need approval. Without approval, `swap-evm` sell will fail with `status 3025: failed to simulate send signed tx`.
 - **Minimum swap value**: The API rejects swaps below ~$0.10 USD with `swap value too small`. Use at least 0.01 SOL / 0.001 BNB / 0.0001 ETH.
 - **Solana fee required**: `swap-solana` and `create-solana-tx` require `--fee` (lamports). With `--use-mev`, minimum is 1000000 (0.001 SOL). Use `gas-tip` to query recommended values.
 - **EVM RPC required**: `swap-evm` requires `--rpc-url` or the chain env var (`AVE_BSC_RPC_URL`, etc.) for local signing (nonce, gas price, estimate gas).
+- **Solana RPC**: `swap-solana` simulates the transaction before signing. It uses `https://solana-rpc.publicnode.com` unless `--rpc-url` or `AVE_SOLANA_RPC_URL` is set. Use your own RPC if the public one rate-limits.
+- **Pre-sign checks**: `swap-evm` and `swap-solana` refuse to sign when the transaction from the API does not match the request. `swap-evm` checks the target contract against the quoted spender and caps the native value at the input amount. `swap-solana` checks the fee payer and signer, simulates the transaction, and compares the wallet's SOL and token changes with the request. A refusal starts with `refusing to sign`. Do not retry with other parameters to get around it; report it to the user.
 - **Query slippage first**: Use `auto-slippage` to get the recommended slippage for a token before trading. The API may override your slippage value.
 
 ## Operations
@@ -110,10 +112,10 @@ python scripts/ave_trade_rest.py gas-tip
 
 ### Approve Chain (EVM only)
 
-Approve an ERC-20 token for the swap router before selling. Not needed for native coin buys. Gets spender from quote, builds and signs approve(MAX_UINT256) tx locally.
+Approve an ERC-20 token for the swap router before selling. Not needed for native coin buys. Gets spender from quote, builds and signs an approve tx for exactly `--in-amount` locally. Approve again before each sell.
 
 ```bash
-python scripts/ave_trade_rest.py approve-chain --chain bsc --token <erc20_address> [--rpc-url https://...]
+python scripts/ave_trade_rest.py approve-chain --chain bsc --token <erc20_address> --in-amount <amount> [--rpc-url https://...]
 ```
 
 ### Swap EVM
@@ -129,7 +131,7 @@ python scripts/ave_trade_rest.py swap-evm --chain bsc --rpc-url https://... --in
 Create, sign, and send a Solana swap locally with a key or mnemonic.
 
 ```bash
-python scripts/ave_trade_rest.py swap-solana --in-amount <amount> --in-token sol --out-token <token> --swap-type buy --slippage 500 --fee 50000000 [--auto-slippage] [--use-mev]
+python scripts/ave_trade_rest.py swap-solana --in-amount <amount> --in-token sol --out-token <token> --swap-type buy --slippage 500 --fee 50000000 [--auto-slippage] [--use-mev] [--rpc-url https://...]
 ```
 
 ### Create EVM tx
@@ -168,7 +170,7 @@ python scripts/ave_trade_rest.py send-solana-tx --request-tx-id <id> --signed-tx
 
 ### EVM buy + sell flow (self-custody)
 
-Buy a token, then approve and sell it back. Approval is only needed once per token per spender.
+Buy a token, then approve and sell it back. Each approval covers exactly the amount given.
 
 ```bash
 # 1. Check gas and slippage
@@ -178,8 +180,8 @@ python scripts/ave_trade_rest.py auto-slippage --chain bsc --token <token>
 # 2. Buy (native coin -> token, no approval needed)
 python scripts/ave_trade_rest.py swap-evm --chain bsc --in-amount 1000000000000000 --in-token 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee --out-token <token> --swap-type buy --slippage 1000
 
-# 3. Approve token for selling (one-time per token)
-python scripts/ave_trade_rest.py approve-chain --chain bsc --token <token>
+# 3. Approve the exact amount to sell
+python scripts/ave_trade_rest.py approve-chain --chain bsc --token <token> --in-amount <amount>
 
 # 4. Sell (token -> native coin)
 python scripts/ave_trade_rest.py swap-evm --chain bsc --in-amount <amount> --in-token <token> --out-token 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee --swap-type sell --slippage 1000

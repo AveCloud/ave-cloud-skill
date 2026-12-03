@@ -4,9 +4,10 @@ import argparse
 import json
 import os
 
-from ave.config import CHAIN_ID, RPC_ENV
+from ave.config import CHAIN_ID, NATIVE_COIN, RPC_ENV, SOLANA_RPC_DEFAULT, SOLANA_RPC_ENV
 from ave.http import rpc_call, trade_post
 from ave.output import handle_response, response_ok
+from ave.trade.guard import check_evm_swap, guard_solana_swap
 from ave.trade.signing import checksum_address, get_evm_account, get_solana_keypair, sign_evm_tx, sign_solana_tx
 
 
@@ -15,6 +16,17 @@ def _validate_fee_recipient_args(args: argparse.Namespace) -> None:
     has_rate = bool(getattr(args, "fee_recipient_rate", None))
     if has_recipient != has_rate:
         raise ValueError("feeRecipient and feeRecipientRate must be provided together.")
+
+
+async def _quoted_spender(chain: str, in_token: str, out_token: str, in_amount: str, swap_type: str) -> str:
+    resp = await trade_post("/v1/thirdParty/chainWallet/getAmountOut", {
+        "chain": chain, "inAmount": in_amount,
+        "inTokenAddress": in_token, "outTokenAddress": out_token, "swapType": swap_type,
+    })
+    resp_json = resp.json()
+    if resp.status_code >= 400 or not response_ok(resp_json):
+        raise RuntimeError(f"quote failed: {resp.text}")
+    return resp_json["data"]["spender"]
 
 
 async def cmd_quote(args: argparse.Namespace) -> None:
@@ -40,19 +52,14 @@ async def cmd_approve_chain(args: argparse.Namespace) -> None:
     rpc_url = args.rpc_url or os.environ.get(RPC_ENV[args.chain])
     if not rpc_url:
         raise EnvironmentError(f"approve-chain requires RPC. Pass --rpc-url or set {RPC_ENV[args.chain]}.")
-    # Get spender from quote
-    quote_resp = await trade_post("/v1/thirdParty/chainWallet/getAmountOut", {
-        "chain": args.chain, "inAmount": args.in_amount or "1000000000000000000",
-        "inTokenAddress": args.token, "outTokenAddress": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-        "swapType": "sell",
-    })
-    quote_json = quote_resp.json()
-    if quote_resp.status_code >= 400 or not response_ok(quote_json):
-        raise RuntimeError(f"quote failed: {quote_resp.text}")
-    spender = quote_json["data"]["spender"]
-    # ERC-20 approve(spender, MAX_UINT256)
-    max_uint = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-    calldata = "0x095ea7b3" + spender[2:].lower().zfill(64) + max_uint
+    amount = int(args.in_amount)
+    if amount <= 0:
+        raise ValueError("--in-amount must be a positive integer in the token's smallest unit.")
+    spender = await _quoted_spender(args.chain, args.token, NATIVE_COIN, args.in_amount, "sell")
+    if not spender:
+        raise RuntimeError("quote returned no spender to approve.")
+    # ERC-20 approve(spender, amount)
+    calldata = "0x095ea7b3" + spender[2:].lower().zfill(64) + format(amount, "064x")
     nonce = int(await rpc_call(rpc_url, "eth_getTransactionCount", [account.address, "latest"]), 16)
     gas_price = int(await rpc_call(rpc_url, "eth_gasPrice", []), 16)
     tx_dict = {
@@ -61,7 +68,7 @@ async def cmd_approve_chain(args: argparse.Namespace) -> None:
     }
     signed_tx = sign_evm_tx(tx_dict, account.key)
     tx_hash = await rpc_call(rpc_url, "eth_sendRawTransaction", [signed_tx])
-    print(json.dumps({"status": "approved", "spender": spender, "token": args.token, "chain": args.chain, "txHash": tx_hash}, indent=2))
+    print(json.dumps({"status": "approved", "spender": spender, "token": args.token, "amount": str(amount), "chain": args.chain, "txHash": tx_hash}, indent=2))
 
 
 async def cmd_create_evm_tx(args: argparse.Namespace) -> None:
@@ -135,6 +142,11 @@ async def cmd_swap_evm(args: argparse.Namespace) -> None:
         raise RuntimeError(f"create-evm-tx failed: {resp.text}")
     create_data = resp_json["data"]
     tx_content = create_data["txContent"]
+    if args.in_token.lower() == NATIVE_COIN:
+        spender = await _quoted_spender(args.chain, args.out_token, NATIVE_COIN, "1000000000000000000", "sell")
+    else:
+        spender = await _quoted_spender(args.chain, args.in_token, args.out_token, args.in_amount, args.swap_type)
+    check_evm_swap(tx_content, spender, args.in_token, args.in_amount)
     tx_data = tx_content["data"]
     if not tx_data.startswith("0x"):
         tx_data = "0x" + tx_data
@@ -162,6 +174,7 @@ async def cmd_swap_evm(args: argparse.Namespace) -> None:
 async def cmd_swap_solana(args: argparse.Namespace) -> None:
     _validate_fee_recipient_args(args)
     keypair = get_solana_keypair()
+    rpc_url = args.rpc_url or os.environ.get(SOLANA_RPC_ENV) or SOLANA_RPC_DEFAULT
     create_payload: dict = {
         "creatorAddress": str(keypair.pubkey()), "inAmount": args.in_amount,
         "inTokenAddress": args.in_token, "outTokenAddress": args.out_token,
@@ -183,6 +196,10 @@ async def cmd_swap_solana(args: argparse.Namespace) -> None:
     tx_content = create_data.get("txContent") or create_data.get("txContext")
     if not tx_content:
         raise RuntimeError(f"create-solana-tx missing txContent/txContext: {resp.text}")
+    await guard_solana_swap(
+        tx_content, str(keypair.pubkey()), rpc_url,
+        args.in_token, args.out_token, args.in_amount, args.fee, create_data.get("minReturn"),
+    )
     signed_tx = sign_solana_tx(tx_content, keypair)
     send_payload: dict = {"requestTxId": create_data["requestTxId"], "signedTx": signed_tx}
     if args.use_mev:
