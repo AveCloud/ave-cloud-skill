@@ -118,6 +118,7 @@ Data REST and Data WSS cover more chains, but the full trading flow in this repo
 | AVE_BSC_RPC_URL | trade-chain-wallet (optional) | Override BSC JSON-RPC URL |
 | AVE_ETH_RPC_URL | trade-chain-wallet (optional) | Override ETH JSON-RPC URL |
 | AVE_BASE_RPC_URL | trade-chain-wallet (optional) | Override Base JSON-RPC URL |
+| AVE_SOLANA_RPC_URL | trade-chain-wallet (`swap-solana`) | Solana JSON-RPC URL for the pre-sign simulation |
 
 ## Token Links
 

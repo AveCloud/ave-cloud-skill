@@ -44,7 +44,7 @@ def register_trade_parsers(sub) -> None:
     p = sub.add_parser("approve-chain", help="Approve ERC-20 token for chain wallet swap router")
     p.add_argument("--chain", required=True, choices=EVM_CHAINS)
     p.add_argument("--token", required=True, help="ERC-20 token address to approve")
-    p.add_argument("--in-amount", default=None, help="Amount for quote to discover spender (default: 1e18)")
+    p.add_argument("--in-amount", required=True, help="Exact amount to approve, in the token's smallest unit")
     p.add_argument("--rpc-url", default=None, help="EVM JSON-RPC URL (overrides env)")
 
     p = sub.add_parser("create-evm-tx", help="Create unsigned EVM swap transaction")
@@ -107,6 +107,7 @@ def register_trade_parsers(sub) -> None:
     p.add_argument("--fee-recipient-rate", default=None, help="Rebate fee ratio in bps, max 10%% (e.g., 100 = 1%%)")
     p.add_argument("--auto-slippage", action="store_true")
     p.add_argument("--use-mev", action="store_true")
+    p.add_argument("--rpc-url", default=None, help="Required Solana JSON-RPC URL for the pre-sign simulation")
 
     p = sub.add_parser("list-wallets", help="List proxy wallets")
     p.add_argument("--assets-ids", default=None, help="Comma-separated asset IDs to filter by")

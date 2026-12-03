@@ -66,7 +66,7 @@ def _reexec_in_docker(script_name: str) -> None:
     for var in (
         "AVE_API_KEY", "API_PLAN", "AVE_SECRET_KEY",
         "AVE_EVM_PRIVATE_KEY", "AVE_SOLANA_PRIVATE_KEY", "AVE_MNEMONIC",
-        "AVE_BSC_RPC_URL", "AVE_ETH_RPC_URL", "AVE_BASE_RPC_URL",
+        "AVE_BSC_RPC_URL", "AVE_ETH_RPC_URL", "AVE_BASE_RPC_URL", "AVE_SOLANA_RPC_URL",
     ):
         val = os.environ.get(var)
         if val:

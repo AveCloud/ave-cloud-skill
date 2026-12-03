@@ -118,6 +118,7 @@ Data REST 和 Data WSS 实际覆盖更多链，但本仓库中的完整交易流
 | AVE_BSC_RPC_URL | trade-chain-wallet (optional) | 覆盖 BSC JSON-RPC URL |
 | AVE_ETH_RPC_URL | trade-chain-wallet (optional) | 覆盖 ETH JSON-RPC URL |
 | AVE_BASE_RPC_URL | trade-chain-wallet (optional) | 覆盖 Base JSON-RPC URL |
+| AVE_SOLANA_RPC_URL | trade-chain-wallet (`swap-solana`) | 签名前模拟所用的 Solana JSON-RPC URL |
 
 ## Token Links
 
