@@ -1,6 +1,6 @@
 ---
 name: ave-data-wss
-version: 2.4.0
+version: 2.4.1
 description: |
   Stream real-time on-chain data via the AVE Cloud WebSocket API (wss://wss.ave-api.xyz).
   Use this skill whenever the user wants to:

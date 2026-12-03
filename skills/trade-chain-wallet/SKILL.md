@@ -1,6 +1,6 @@
 ---
 name: ave-trade-chain-wallet
-version: 2.4.0
+version: 2.4.1
 description: |
   Execute self-custody DEX trades via the AVE Cloud Chain Wallet Trading API (https://bot-api.ave.ai).
   Use this skill whenever the user wants to:
@@ -57,7 +57,7 @@ export AVE_SOLANA_PRIVATE_KEY="base58..."  # optional for Solana signed send
 export AVE_MNEMONIC="word1 word2 ... word12"  # optional fallback
 ```
 
-Get a key at https://cloud.ave.ai/register. EVM signed sends also require `--rpc-url` or `AVE_BSC_RPC_URL` / `AVE_ETH_RPC_URL` / `AVE_BASE_RPC_URL`. `swap-solana` requires `--rpc-url` or `AVE_SOLANA_RPC_URL`.
+Get a key at https://cloud.ave.ai/register. EVM signed sends also require `--rpc-url` or `AVE_BSC_RPC_URL` / `AVE_ETH_RPC_URL` / `AVE_BASE_RPC_URL`. `swap-solana` uses a public Solana RPC by default; override it with `--rpc-url` or `AVE_SOLANA_RPC_URL`.
 
 ## Rate Limits
 
@@ -80,7 +80,7 @@ Preview or create first, then submit only after the path is valid and the user h
 - **Minimum swap value**: The API rejects swaps below ~$0.10 USD with `swap value too small`. Use at least 0.01 SOL / 0.001 BNB / 0.0001 ETH.
 - **Solana fee required**: `swap-solana` and `create-solana-tx` require `--fee` (lamports). With `--use-mev`, minimum is 1000000 (0.001 SOL). Use `gas-tip` to query recommended values.
 - **EVM RPC required**: `swap-evm` requires `--rpc-url` or the chain env var (`AVE_BSC_RPC_URL`, etc.) for local signing (nonce, gas price, estimate gas).
-- **Solana RPC required**: `swap-solana` requires `--rpc-url` or `AVE_SOLANA_RPC_URL`. It simulates the transaction before signing.
+- **Solana RPC**: `swap-solana` simulates the transaction before signing. It uses `https://solana-rpc.publicnode.com` unless `--rpc-url` or `AVE_SOLANA_RPC_URL` is set. Use your own RPC if the public one rate-limits.
 - **Pre-sign checks**: `swap-evm` and `swap-solana` refuse to sign when the transaction from the API does not match the request. `swap-evm` checks the target contract against the quoted spender and caps the native value at the input amount. `swap-solana` checks the fee payer and signer, simulates the transaction, and compares the wallet's SOL and token changes with the request. A refusal starts with `refusing to sign`. Do not retry with other parameters to get around it; report it to the user.
 - **Query slippage first**: Use `auto-slippage` to get the recommended slippage for a token before trading. The API may override your slippage value.
 
@@ -131,7 +131,7 @@ python scripts/ave_trade_rest.py swap-evm --chain bsc --rpc-url https://... --in
 Create, sign, and send a Solana swap locally with a key or mnemonic.
 
 ```bash
-python scripts/ave_trade_rest.py swap-solana --rpc-url https://... --in-amount <amount> --in-token sol --out-token <token> --swap-type buy --slippage 500 --fee 50000000 [--auto-slippage] [--use-mev]
+python scripts/ave_trade_rest.py swap-solana --in-amount <amount> --in-token sol --out-token <token> --swap-type buy --slippage 500 --fee 50000000 [--auto-slippage] [--use-mev] [--rpc-url https://...]
 ```
 
 ### Create EVM tx
@@ -189,7 +189,7 @@ python scripts/ave_trade_rest.py swap-evm --chain bsc --in-amount <amount> --in-
 
 ### Solana buy + sell flow (self-custody)
 
-No approval needed on Solana. Use `sol` for native token. Set `AVE_SOLANA_RPC_URL` or pass `--rpc-url`.
+No approval needed on Solana. Use `sol` for native token.
 
 ```bash
 # Buy
