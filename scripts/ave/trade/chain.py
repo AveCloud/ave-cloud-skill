@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 
-from ave.config import CHAIN_ID, NATIVE_COIN, RPC_ENV, SOLANA_RPC_ENV
+from ave.config import CHAIN_ID, NATIVE_COIN, RPC_ENV, SOLANA_RPC_DEFAULT, SOLANA_RPC_ENV
 from ave.http import rpc_call, trade_post
 from ave.output import handle_response, response_ok
 from ave.trade.guard import check_evm_swap, guard_solana_swap
@@ -174,9 +174,7 @@ async def cmd_swap_evm(args: argparse.Namespace) -> None:
 async def cmd_swap_solana(args: argparse.Namespace) -> None:
     _validate_fee_recipient_args(args)
     keypair = get_solana_keypair()
-    rpc_url = args.rpc_url or os.environ.get(SOLANA_RPC_ENV)
-    if not rpc_url:
-        raise EnvironmentError(f"swap-solana requires RPC. Pass --rpc-url or set {SOLANA_RPC_ENV}.")
+    rpc_url = args.rpc_url or os.environ.get(SOLANA_RPC_ENV) or SOLANA_RPC_DEFAULT
     create_payload: dict = {
         "creatorAddress": str(keypair.pubkey()), "inAmount": args.in_amount,
         "inTokenAddress": args.in_token, "outTokenAddress": args.out_token,

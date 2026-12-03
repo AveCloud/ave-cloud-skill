@@ -11,6 +11,7 @@ SYSTEM_PROGRAM = "11111111111111111111111111111111"
 WSOL_MINT = "So11111111111111111111111111111111111111112"
 TOKEN_PROGRAMS = ("spl-token", "spl-token-2022")
 SOL_OVERHEAD_LAMPORTS = 3_000_000
+ACCOUNTS_PER_CALL = 10
 
 
 class GuardError(RuntimeError):
@@ -64,8 +65,8 @@ async def simulate_solana(msg, rpc_url: str) -> tuple[dict, dict]:
     from solders.transaction import VersionedTransaction
     addresses = await _writable_accounts(msg, rpc_url)
     pre: list = []
-    for i in range(0, len(addresses), 100):
-        got = await rpc_call(rpc_url, "getMultipleAccounts", [addresses[i:i + 100], {"encoding": "jsonParsed"}])
+    for i in range(0, len(addresses), ACCOUNTS_PER_CALL):
+        got = await rpc_call(rpc_url, "getMultipleAccounts", [addresses[i:i + ACCOUNTS_PER_CALL], {"encoding": "jsonParsed"}])
         pre += got["value"]
     unsigned = VersionedTransaction.populate(msg, [Signature.default()])
     sim = await rpc_call(rpc_url, "simulateTransaction", [

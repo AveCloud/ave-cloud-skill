@@ -107,7 +107,7 @@ def register_trade_parsers(sub) -> None:
     p.add_argument("--fee-recipient-rate", default=None, help="Rebate fee ratio in bps, max 10%% (e.g., 100 = 1%%)")
     p.add_argument("--auto-slippage", action="store_true")
     p.add_argument("--use-mev", action="store_true")
-    p.add_argument("--rpc-url", default=None, help="Required Solana JSON-RPC URL for the pre-sign simulation")
+    p.add_argument("--rpc-url", default=None, help="Solana JSON-RPC URL for the pre-sign simulation (overrides env and the public default)")
 
     p = sub.add_parser("list-wallets", help="List proxy wallets")
     p.add_argument("--assets-ids", default=None, help="Comma-separated asset IDs to filter by")

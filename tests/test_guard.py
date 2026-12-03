@@ -177,3 +177,12 @@ def test_unreadable_lookup_table_refuses(monkeypatch):
     monkeypatch.setattr(guard, "rpc_call", fake_rpc(table_ok=False)[0])
     with pytest.raises(GuardError):
         asyncio.run(guard.simulate_solana(with_table(), "http://rpc"))
+
+
+def test_account_reads_are_batched(monkeypatch):
+    rpc_call, calls = fake_rpc()
+    monkeypatch.setattr(guard, "rpc_call", rpc_call)
+    monkeypatch.setattr(guard, "ACCOUNTS_PER_CALL", 2)
+    pre, _ = asyncio.run(guard.simulate_solana(with_table(), "http://rpc"))
+    reads = [params[0] for method, params in calls if method == "getMultipleAccounts"]
+    assert reads == [[WALLET, POOL], [LOOKED_UP]] and len(pre) == 3
